@@ -175,20 +175,20 @@ public partial class MainWindow : Window
             return;
         }
 
-        FileDetailPanel.Visibility = FileDetailPanel.Visibility == Visibility.Visible
+        SetFileDetailPanelVisibility(FileDetailPanel.Visibility == Visibility.Visible
             ? Visibility.Collapsed
-            : Visibility.Visible;
+            : Visibility.Visible);
     }
 
     private void UpdateFileDetailPanel()
     {
         if (LargeFileListView.SelectedItem is not LargeFileItem file)
         {
-            FileDetailPanel.Visibility = Visibility.Collapsed;
+            SetFileDetailPanelVisibility(Visibility.Collapsed);
             return;
         }
 
-        FileDetailPanel.Visibility = Visibility.Visible;
+        SetFileDetailPanelVisibility(Visibility.Visible);
         DetailFileName.Text = file.Name;
         DetailFileSize.Text = file.Size;
         DetailFileType.Text = string.IsNullOrEmpty(file.Extension) ? "未知" : file.Extension.ToUpperInvariant();
@@ -197,6 +197,14 @@ public partial class MainWindow : Window
         DetailLastAccessTime.Text = file.LastAccessTime.ToString("yyyy-MM-dd HH:mm:ss");
         DetailIsReadOnly.Text = file.IsReadOnly ? "是" : "否";
         DetailDirectoryPath.Text = file.DirectoryPath;
+    }
+
+    private void SetFileDetailPanelVisibility(Visibility visibility)
+    {
+        FileDetailPanel.Visibility = visibility;
+        FileDetailColumn.Width = visibility == Visibility.Visible
+            ? new GridLength(330)
+            : new GridLength(0);
     }
 
     private void DeleteLargeFileButton_OnClick(object sender, RoutedEventArgs e)
@@ -327,10 +335,10 @@ public partial class MainWindow : Window
 
     private void UpdateNavButtonStyles(string activePage)
     {
-        var selectedBg = new System.Windows.Media.SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString("#B9F0D7"));
-        var normalBg = new System.Windows.Media.SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString("#14B96F"));
-        var selectedFg = new System.Windows.Media.SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString("#0F8C55"));
-        var normalFg = System.Windows.Media.Brushes.White;
+        var selectedBg = new System.Windows.Media.SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString("#183852"));
+        var normalBg = System.Windows.Media.Brushes.Transparent;
+        var selectedFg = new System.Windows.Media.SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString("#55E3D1"));
+        var normalFg = new System.Windows.Media.SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString("#9EB2CA"));
 
         NavHomeBorder.Background = activePage == "home" ? selectedBg : normalBg;
         NavHomeButton.Foreground = activePage == "home" ? selectedFg : normalFg;
@@ -483,7 +491,7 @@ public partial class MainWindow : Window
                 FontSize = 15,
                 Background = System.Windows.Media.Brushes.Transparent,
                 BorderThickness = new Thickness(0),
-                Foreground = new System.Windows.Media.SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString("#1D4ED8")),
+                Foreground = new System.Windows.Media.SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString("#3E7CE0")),
                 Cursor = System.Windows.Input.Cursors.Hand,
                 Padding = new Thickness(4, 2, 4, 2),
                 Tag = pathCopy
