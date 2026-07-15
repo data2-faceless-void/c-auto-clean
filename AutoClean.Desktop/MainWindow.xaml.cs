@@ -1,0 +1,530 @@
+using System.Collections.ObjectModel;
+using System.IO;
+using System.Windows;
+using AutoClean.Desktop.Models;
+using AutoClean.Desktop.Services;
+
+namespace AutoClean.Desktop;
+
+public partial class MainWindow : Window
+{
+    private readonly CleanerService _cleanerService = new();
+    private readonly ObservableCollection<CategoryScanResult> _categories = [];
+    private readonly ObservableCollection<LargeFileItem> _largeFiles = [];
+    private CancellationTokenSource? _scanCts;
+    private string? _lastExportedReportPath;
+
+    private readonly ObservableCollection<DirectorySizeItem> _diskItems = [];
+    private readonly Stack<string> _pathHistory = new();
+    private string _currentDiskPath = @"C:\";
+
+    public MainWindow()
+    {
+        InitializeComponent();
+        CategoryItemsControl.ItemsSource = _categories;
+        LargeFileListView.ItemsSource = _largeFiles;
+        DiskSpaceListView.ItemsSource = _diskItems;
+        UpdateLargeFileButtons();
+        UpdateReportFolderButton();
+        Loaded += MainWindow_Loaded;
+    }
+
+    private async void MainWindow_Loaded(object sender, RoutedEventArgs e)
+    {
+        ShowPage("home");
+        await ScanAsync();
+    }
+
+    private async void ScanButton_OnClick(object sender, RoutedEventArgs e)
+    {
+        await ScanAsync();
+    }
+
+    private async void CleanButton_OnClick(object sender, RoutedEventArgs e)
+    {
+        var selected = _categories.Where(item => item.IsSelected && item.SizeBytes > 0).ToList();
+        if (selected.Count == 0)
+        {
+            MessageBox.Show("当前没有可清理且已勾选的项目。", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        var summary = string.Join("、", selected.Select(item => item.Category.Name));
+        var selectedBytes = selected.Sum(item => item.SizeBytes);
+        var confirm = MessageBox.Show(
+            $"将清理以下项目：\n{summary}\n\n预计释放空间：{CleanerService.FormatSize(selectedBytes)}\n\n是否继续？",
+            "确认清理",
+            MessageBoxButton.OKCancel,
+            MessageBoxImage.Warning);
+
+        if (confirm != MessageBoxResult.OK)
+        {
+            return;
+        }
+
+        SetBusyState(true);
+        StatusTextBlock.Text = "正在清理已选项目...";
+
+        try
+        {
+            await _cleanerService.CleanupAsync(selected, CancellationToken.None);
+            await ScanAsync();
+            MessageBox.Show("清理完成。建议关闭浏览器等占用缓存的程序后再扫描一次，以获得更完整的结果。", "完成", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        finally
+        {
+            SetBusyState(false);
+        }
+    }
+
+    private void ExportButton_OnClick(object sender, RoutedEventArgs e)
+    {
+        var path = _cleanerService.ExportReport(ReportPreviewTextBox.Text);
+        if (path is null)
+        {
+            MessageBox.Show("报告导出失败，当前没有可写入的位置。", "导出失败", MessageBoxButton.OK, MessageBoxImage.Error);
+            return;
+        }
+
+        _lastExportedReportPath = path;
+        UpdateReportFolderButton();
+        MessageBox.Show($"报告已导出到：\n{path}", "导出完成", MessageBoxButton.OK, MessageBoxImage.Information);
+    }
+
+    private void OpenReportFolderButton_OnClick(object sender, RoutedEventArgs e)
+    {
+        if (string.IsNullOrWhiteSpace(_lastExportedReportPath))
+        {
+            MessageBox.Show("当前还没有已导出的报告。", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        var directory = Path.GetDirectoryName(_lastExportedReportPath);
+        if (string.IsNullOrWhiteSpace(directory) || !_cleanerService.OpenDirectory(directory))
+        {
+            MessageBox.Show("无法打开报告目录，目录可能已不存在。", "打开失败", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private void NavHomeButton_OnClick(object sender, RoutedEventArgs e) => ShowPage("home");
+
+    private void NavLargeFilesButton_OnClick(object sender, RoutedEventArgs e) => ShowPage("large");
+
+    private void NavReportButton_OnClick(object sender, RoutedEventArgs e) => ShowPage("report");
+
+    private void NavDiskSpaceButton_OnClick(object sender, RoutedEventArgs e) => ShowPage("disk");
+
+    private async void DiskStartScanButton_OnClick(object sender, RoutedEventArgs e)
+    {
+        _currentDiskPath = @"C:\";
+        _pathHistory.Clear();
+        await ScanDiskSpaceAsync(_currentDiskPath);
+    }
+
+    private void CategorySelectionChanged(object sender, RoutedEventArgs e)
+    {
+        UpdateSummary();
+        RefreshReport();
+    }
+
+    private void ShowCategoryDetail_OnClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { Tag: CategoryScanResult result })
+        {
+            return;
+        }
+
+        if (result.Files.Count == 0)
+        {
+            MessageBox.Show("该类别下没有可显示的文件。", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        var window = new FileDetailWindow(result.Category.Name, result.Files)
+        {
+            Owner = this
+        };
+        window.ShowDialog();
+    }
+
+    private void LargeFileListView_OnSelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    {
+        UpdateLargeFileButtons();
+        UpdateFileDetailPanel();
+    }
+
+    private void OpenFileLocationButton_OnClick(object sender, RoutedEventArgs e)
+    {
+        if (LargeFileListView.SelectedItem is not LargeFileItem file)
+        {
+            MessageBox.Show("请先选择一个文件。", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        if (!_cleanerService.OpenFileLocation(file.FullPath))
+        {
+            MessageBox.Show("无法打开文件位置，文件可能已不存在或没有权限。", "打开失败", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private void ShowFileDetailButton_OnClick(object sender, RoutedEventArgs e)
+    {
+        if (LargeFileListView.SelectedItem is not LargeFileItem)
+        {
+            MessageBox.Show("请先选择一个文件。", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        FileDetailPanel.Visibility = FileDetailPanel.Visibility == Visibility.Visible
+            ? Visibility.Collapsed
+            : Visibility.Visible;
+    }
+
+    private void UpdateFileDetailPanel()
+    {
+        if (LargeFileListView.SelectedItem is not LargeFileItem file)
+        {
+            FileDetailPanel.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        FileDetailPanel.Visibility = Visibility.Visible;
+        DetailFileName.Text = file.Name;
+        DetailFileSize.Text = file.Size;
+        DetailFileType.Text = string.IsNullOrEmpty(file.Extension) ? "未知" : file.Extension.ToUpperInvariant();
+        DetailCreationTime.Text = file.CreationTime.ToString("yyyy-MM-dd HH:mm:ss");
+        DetailLastWriteTime.Text = file.LastWriteTime.ToString("yyyy-MM-dd HH:mm:ss");
+        DetailLastAccessTime.Text = file.LastAccessTime.ToString("yyyy-MM-dd HH:mm:ss");
+        DetailIsReadOnly.Text = file.IsReadOnly ? "是" : "否";
+        DetailDirectoryPath.Text = file.DirectoryPath;
+    }
+
+    private void DeleteLargeFileButton_OnClick(object sender, RoutedEventArgs e)
+    {
+        if (LargeFileListView.SelectedItem is not LargeFileItem file)
+        {
+            MessageBox.Show("请先选择一个文件。", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        var confirm = MessageBox.Show(
+            $"即将删除文件：\n{file.FullPath}\n\n是否继续？",
+            "确认删除",
+            MessageBoxButton.OKCancel,
+            MessageBoxImage.Warning);
+
+        if (confirm != MessageBoxResult.OK)
+        {
+            return;
+        }
+
+        if (!_cleanerService.DeleteLargeFile(file.FullPath))
+        {
+            MessageBox.Show("删除失败，文件可能正被占用或没有权限。", "删除失败", MessageBoxButton.OK, MessageBoxImage.Error);
+            return;
+        }
+
+        _largeFiles.Remove(file);
+        LargeFileStatusTextBlock.Text = _largeFiles.Count == 0
+            ? "当前列表中的大文件已处理完成。"
+            : $"已列出用户目录中最大的 {_largeFiles.Count} 个文件，可据此手动删除或转移。";
+        UpdateLargeFileButtons();
+        RefreshReport();
+        MessageBox.Show("文件已删除。建议重新扫描以更新完整排序。", "删除完成", MessageBoxButton.OK, MessageBoxImage.Information);
+    }
+
+    private async Task ScanAsync()
+    {
+        _scanCts?.Cancel();
+        _scanCts = new CancellationTokenSource();
+
+        SetBusyState(true);
+        StatusTextBlock.Text = "正在扫描常见垃圾文件位置，请稍等...";
+        LargeFileStatusTextBlock.Text = "正在分析大文件，这一步会比普通缓存扫描稍慢...";
+
+        try
+        {
+            var categoryResults = await _cleanerService.ScanCategoriesAsync(_scanCts.Token);
+            var existingSelection = _categories.ToDictionary(item => item.Category.Id, item => item.IsSelected);
+            _categories.Clear();
+
+            foreach (var result in categoryResults)
+            {
+                if (existingSelection.TryGetValue(result.Category.Id, out var selected))
+                {
+                    result.IsSelected = selected;
+                }
+
+                _categories.Add(result);
+            }
+
+            var largeFiles = await _cleanerService.ScanLargeFilesAsync(15, _scanCts.Token);
+            _largeFiles.Clear();
+            foreach (var file in largeFiles)
+            {
+                _largeFiles.Add(file);
+            }
+
+            LargeFileStatusTextBlock.Text = _largeFiles.Count == 0
+                ? "未发现可展示的大文件，或者相关目录无法访问。"
+                : $"已列出用户目录中最大的 {_largeFiles.Count} 个文件，可据此手动删除或转移。";
+
+            UpdateLargeFileButtons();
+            UpdateSummary();
+            RefreshReport();
+            StatusTextBlock.Text = "扫描完成。勾选你要清理的项目后，点击一键清理。";
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        finally
+        {
+            SetBusyState(false);
+        }
+    }
+
+    private void UpdateSummary()
+    {
+        var totalAvailable = _categories.Sum(item => item.SizeBytes);
+        var totalSelected = _categories.Where(item => item.IsSelected).Sum(item => item.SizeBytes);
+        TotalSpaceTextBlock.Text = $"可释放 {CleanerService.FormatSize(totalAvailable)}，已选 {CleanerService.FormatSize(totalSelected)}";
+
+        var ratio = totalAvailable > 0 ? (double)totalSelected / totalAvailable : 0;
+        SelectionBar.Width = 540 * ratio;
+    }
+
+    private void RefreshReport()
+    {
+        var report = _cleanerService.BuildReport(_categories, _largeFiles);
+        ReportPreviewTextBox.Text = report;
+        ReportStatusTextBlock.Text = "当前页面展示的是可导出的扫描报告预览。";
+    }
+
+    private void ShowPage(string page)
+    {
+        HomePage.Visibility = page == "home" ? Visibility.Visible : Visibility.Collapsed;
+        LargeFilesPage.Visibility = page == "large" ? Visibility.Visible : Visibility.Collapsed;
+        ReportPage.Visibility = page == "report" ? Visibility.Visible : Visibility.Collapsed;
+        DiskSpacePage.Visibility = page == "disk" ? Visibility.Visible : Visibility.Collapsed;
+
+        var isCleanupPage = page == "home";
+        TotalSpaceTextBlock.Visibility = isCleanupPage ? Visibility.Visible : Visibility.Collapsed;
+        StatusTextBlock.Visibility = isCleanupPage ? Visibility.Visible : Visibility.Collapsed;
+        SelectionBarParent.Visibility = isCleanupPage ? Visibility.Visible : Visibility.Collapsed;
+        ScanButton.Visibility = isCleanupPage ? Visibility.Visible : Visibility.Collapsed;
+        CleanButton.Visibility = isCleanupPage ? Visibility.Visible : Visibility.Collapsed;
+
+        PageTitleTextBlock.Text = page switch
+        {
+            "large" => "大文件分析",
+            "report" => "扫描报告",
+            "disk" => "空间分析",
+            _ => "清理扫描"
+        };
+
+        UpdateNavButtonStyles(page);
+    }
+
+    private void UpdateNavButtonStyles(string activePage)
+    {
+        var selectedBg = new System.Windows.Media.SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString("#B9F0D7"));
+        var normalBg = new System.Windows.Media.SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString("#14B96F"));
+        var selectedFg = new System.Windows.Media.SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString("#0F8C55"));
+        var normalFg = System.Windows.Media.Brushes.White;
+
+        NavHomeBorder.Background = activePage == "home" ? selectedBg : normalBg;
+        NavHomeButton.Foreground = activePage == "home" ? selectedFg : normalFg;
+        NavHomeButton.FontWeight = activePage == "home" ? FontWeights.SemiBold : FontWeights.Normal;
+
+        NavLargeFilesBorder.Background = activePage == "large" ? selectedBg : normalBg;
+        NavLargeFilesButton.Foreground = activePage == "large" ? selectedFg : normalFg;
+        NavLargeFilesButton.FontWeight = activePage == "large" ? FontWeights.SemiBold : FontWeights.Normal;
+
+        NavReportBorder.Background = activePage == "report" ? selectedBg : normalBg;
+        NavReportButton.Foreground = activePage == "report" ? selectedFg : normalFg;
+        NavReportButton.FontWeight = activePage == "report" ? FontWeights.SemiBold : FontWeights.Normal;
+
+        NavDiskSpaceBorder.Background = activePage == "disk" ? selectedBg : normalBg;
+        NavDiskSpaceButton.Foreground = activePage == "disk" ? selectedFg : normalFg;
+        NavDiskSpaceButton.FontWeight = activePage == "disk" ? FontWeights.SemiBold : FontWeights.Normal;
+    }
+
+    private void UpdateLargeFileButtons()
+    {
+        var hasSelection = LargeFileListView.SelectedItem is LargeFileItem;
+        OpenFileLocationButton.IsEnabled = hasSelection;
+        DeleteLargeFileButton.IsEnabled = hasSelection;
+    }
+
+    private void UpdateReportFolderButton()
+    {
+        OpenReportFolderButton.IsEnabled =
+            !string.IsNullOrWhiteSpace(_lastExportedReportPath) &&
+            File.Exists(_lastExportedReportPath);
+    }
+
+    private void SetBusyState(bool isBusy)
+    {
+        ScanButton.IsEnabled = !isBusy;
+        CleanButton.IsEnabled = !isBusy;
+        ExportButton.IsEnabled = !isBusy;
+        if (!isBusy)
+        {
+            UpdateReportFolderButton();
+        }
+
+        if (isBusy)
+        {
+            OpenFileLocationButton.IsEnabled = false;
+            DeleteLargeFileButton.IsEnabled = false;
+            OpenReportFolderButton.IsEnabled = false;
+            return;
+        }
+
+        UpdateLargeFileButtons();
+    }
+
+    private async Task ScanDiskSpaceAsync(string path)
+    {
+        DiskLogTextBox.Text = $"开始扫描 {path} ...\n";
+        DiskBackButton.IsEnabled = _pathHistory.Count > 0;
+        DiskOpenFolderButton.IsEnabled = false;
+        DiskStartScanButton.IsEnabled = false;
+
+        try
+        {
+            var progress = new Progress<string>(msg =>
+            {
+                DiskLogTextBox.AppendText(msg + "\n");
+                DiskLogTextBox.ScrollToEnd();
+            });
+
+            var items = await _cleanerService.ScanDirectoryAsync(path, progress, CancellationToken.None);
+            _diskItems.Clear();
+            foreach (var item in items)
+            {
+                _diskItems.Add(item);
+            }
+
+            _currentDiskPath = path;
+            UpdateBreadcrumb();
+            DiskBackButton.IsEnabled = _pathHistory.Count > 0;
+            DiskLogTextBox.AppendText($"扫描完成，共 {_diskItems.Count} 个子目录。\n");
+            DiskLogTextBox.ScrollToEnd();
+        }
+        catch
+        {
+            DiskLogTextBox.AppendText("扫描失败，可能没有访问权限。\n");
+            DiskLogTextBox.ScrollToEnd();
+        }
+        finally
+        {
+            DiskStartScanButton.IsEnabled = true;
+        }
+    }
+
+    private async void DiskSpaceListView_OnMouseDoubleClick(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if (DiskSpaceListView.SelectedItem is not DirectorySizeItem item)
+        {
+            return;
+        }
+
+        _pathHistory.Push(_currentDiskPath);
+        await ScanDiskSpaceAsync(item.FullPath);
+    }
+
+    private async void DiskBackButton_OnClick(object sender, RoutedEventArgs e)
+    {
+        if (_pathHistory.Count == 0)
+        {
+            return;
+        }
+
+        var parentPath = _pathHistory.Pop();
+        await ScanDiskSpaceAsync(parentPath);
+    }
+
+    private void UpdateBreadcrumb()
+    {
+        BreadcrumbPanel.Children.Clear();
+
+        var segments = _currentDiskPath.Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries);
+        var accumulated = "";
+
+        for (var i = 0; i < segments.Length; i++)
+        {
+            if (i == 0)
+            {
+                accumulated = segments[i] + Path.DirectorySeparatorChar;
+            }
+            else
+            {
+                accumulated = Path.Combine(accumulated, segments[i]);
+            }
+
+            if (i > 0)
+            {
+                var separator = new System.Windows.Controls.TextBlock
+                {
+                    Text = " > ",
+                    FontSize = 15,
+                    Foreground = System.Windows.Media.Brushes.Gray,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Margin = new Thickness(4, 0, 4, 0)
+                };
+                BreadcrumbPanel.Children.Add(separator);
+            }
+
+            var pathCopy = accumulated;
+            var segmentButton = new System.Windows.Controls.Button
+            {
+                Content = segments[i],
+                FontSize = 15,
+                Background = System.Windows.Media.Brushes.Transparent,
+                BorderThickness = new Thickness(0),
+                Foreground = new System.Windows.Media.SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString("#1D4ED8")),
+                Cursor = System.Windows.Input.Cursors.Hand,
+                Padding = new Thickness(4, 2, 4, 2),
+                Tag = pathCopy
+            };
+            segmentButton.Click += BreadcrumbSegment_OnClick;
+            BreadcrumbPanel.Children.Add(segmentButton);
+        }
+    }
+
+    private async void BreadcrumbSegment_OnClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not System.Windows.Controls.Button { Tag: string targetPath })
+        {
+            return;
+        }
+
+        if (string.Equals(targetPath, _currentDiskPath, StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        _pathHistory.Push(_currentDiskPath);
+        await ScanDiskSpaceAsync(targetPath);
+    }
+
+    private void DiskSpaceListView_OnSelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    {
+        DiskOpenFolderButton.IsEnabled = DiskSpaceListView.SelectedItem is DirectorySizeItem;
+    }
+
+    private void DiskOpenFolderButton_OnClick(object sender, RoutedEventArgs e)
+    {
+        if (DiskSpaceListView.SelectedItem is not DirectorySizeItem item)
+        {
+            MessageBox.Show("请先选择一个文件夹。", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        if (!_cleanerService.OpenDirectory(item.FullPath))
+        {
+            MessageBox.Show("无法打开文件夹，可能已不存在或没有权限。", "打开失败", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+}
