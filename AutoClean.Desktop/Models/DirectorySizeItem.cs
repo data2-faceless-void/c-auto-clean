@@ -8,4 +8,5 @@ public sealed class DirectorySizeItem
     public required string Size { get; init; }
     public required int SubDirCount { get; init; }
     public required int FileCount { get; init; }
+    public bool IsFileAggregate { get; init; }
 }

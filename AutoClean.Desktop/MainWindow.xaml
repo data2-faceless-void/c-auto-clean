@@ -446,10 +446,11 @@
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
 
-                    <Grid Margin="4,0,4,15">
+                    <Grid Margin="4,0,4,12">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
@@ -464,27 +465,214 @@
                         </StackPanel>
                     </Grid>
 
-                    <Border Grid.Row="1" Height="1" Background="{StaticResource DividerBrush}" Margin="4,0,4,14" />
-
-                    <Border Grid.Row="2" Style="{StaticResource CardBorderStyle}" Padding="0" Margin="4,0,4,0" ClipToBounds="True">
+                    <Border Grid.Row="1" Style="{StaticResource SubtleCardBorderStyle}" Padding="0" Margin="4,0,4,10">
                         <Grid>
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="42" />
-                                <RowDefinition Height="*" />
-                            </Grid.RowDefinitions>
-                            <Border Background="#F5F9FC" BorderBrush="{StaticResource DividerBrush}" BorderThickness="0,0,0,1">
-                                <Grid Margin="16,0">
-                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                        <Ellipse Width="7" Height="7" Fill="#FF6B78" Margin="0,0,7,0" />
-                                        <Ellipse Width="7" Height="7" Fill="#F7B955" Margin="0,0,7,0" />
-                                        <Ellipse Width="7" Height="7" Fill="#32C9A8" />
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="1" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="1" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="1" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="1" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+
+                            <Border Grid.Column="0" Background="#CFE9E4" Margin="0,13" />
+                            <StackPanel Grid.Column="1" Margin="18,12">
+                                <StackPanel Orientation="Horizontal">
+                                    <Border Width="30" Height="30" CornerRadius="9" Background="#E6F8F4">
+                                        <TextBlock Text="&#xE74D;" FontFamily="Segoe MDL2 Assets" Foreground="#12A992" FontSize="13" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Border>
+                                    <StackPanel Margin="10,0,0,0">
+                                        <TextBlock Text="可清理空间" Foreground="{StaticResource TextMutedBrush}" FontSize="10" />
+                                        <TextBlock x:Name="ReportTotalCleanupTextBlock" Text="0 B" Foreground="{StaticResource TextPrimaryBrush}" FontSize="17" FontWeight="Bold" Margin="0,2,0,0" />
                                     </StackPanel>
-                                    <TextBlock Text="SCAN_REPORT.TXT" FontFamily="Consolas" FontSize="10" Foreground="{StaticResource TextMutedBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                </Grid>
-                            </Border>
-                            <TextBox x:Name="ReportPreviewTextBox" Grid.Row="1" IsReadOnly="True" TextWrapping="Wrap" AcceptsReturn="True" VerticalScrollBarVisibility="Auto" BorderThickness="0" Background="White" FontFamily="Consolas" FontSize="12" Padding="20" />
+                                </StackPanel>
+                            </StackPanel>
+
+                            <Border Grid.Column="2" Background="#E2EAF2" Margin="0,13" />
+                            <StackPanel Grid.Column="3" Margin="18,12">
+                                <StackPanel Orientation="Horizontal">
+                                    <Border Width="30" Height="30" CornerRadius="9" Background="#FFF0E8">
+                                        <TextBlock Text="&#xE73E;" FontFamily="Segoe MDL2 Assets" Foreground="#F0783C" FontSize="13" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Border>
+                                    <StackPanel Margin="10,0,0,0">
+                                        <TextBlock Text="本次已选择" Foreground="{StaticResource TextMutedBrush}" FontSize="10" />
+                                        <TextBlock x:Name="ReportSelectedCleanupTextBlock" Text="0 B" Foreground="#E36B35" FontSize="17" FontWeight="Bold" Margin="0,2,0,0" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </StackPanel>
+
+                            <Border Grid.Column="4" Background="#E2EAF2" Margin="0,13" />
+                            <StackPanel Grid.Column="5" Margin="18,12">
+                                <StackPanel Orientation="Horizontal">
+                                    <Border Width="30" Height="30" CornerRadius="9" Background="#EAF2FF">
+                                        <TextBlock Text="&#xE8A5;" FontFamily="Segoe MDL2 Assets" Foreground="#4D8DFF" FontSize="13" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Border>
+                                    <StackPanel Margin="10,0,0,0">
+                                        <TextBlock Text="垃圾文件" Foreground="{StaticResource TextMutedBrush}" FontSize="10" />
+                                        <TextBlock x:Name="ReportCleanupFileCountTextBlock" Text="0" Foreground="{StaticResource TextPrimaryBrush}" FontSize="17" FontWeight="Bold" Margin="0,2,0,0" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </StackPanel>
+
+                            <Border Grid.Column="6" Background="#E2EAF2" Margin="0,13" />
+                            <StackPanel Grid.Column="7" Margin="18,12">
+                                <StackPanel Orientation="Horizontal">
+                                    <Border Width="30" Height="30" CornerRadius="9" Background="#F1EBFF">
+                                        <TextBlock Text="&#xE8B7;" FontFamily="Segoe MDL2 Assets" Foreground="#8E63FF" FontSize="13" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Border>
+                                    <StackPanel Margin="10,0,0,0">
+                                        <TextBlock Text="大文件项目" Foreground="{StaticResource TextMutedBrush}" FontSize="10" />
+                                        <TextBlock x:Name="ReportLargeFileCountTextBlock" Text="0" Foreground="{StaticResource TextPrimaryBrush}" FontSize="17" FontWeight="Bold" Margin="0,2,0,0" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </StackPanel>
                         </Grid>
                     </Border>
+
+                    <Grid Grid.Row="2" Margin="4,0,4,10">
+                        <Border Background="#E8EEF5" CornerRadius="10" Padding="3" HorizontalAlignment="Left">
+                            <StackPanel Orientation="Horizontal">
+                                <Button x:Name="ReportDashboardTabButton" Content="数据概览" Background="#173A52" Foreground="White" BorderThickness="0" Padding="18,7" Click="ReportDashboardTabButton_OnClick" />
+                                <Button x:Name="ReportTextTabButton" Content="文本报告" Background="Transparent" Foreground="#64748B" BorderThickness="0" Padding="18,7" Click="ReportTextTabButton_OnClick" />
+                            </StackPanel>
+                        </Border>
+                        <TextBlock x:Name="ReportInsightTextBlock" Text="等待扫描数据" Foreground="{StaticResource TextSecondaryBrush}" FontSize="11" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                    </Grid>
+
+                    <Grid Grid.Row="3">
+                        <Grid x:Name="ReportDashboardView">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="1.15*" />
+                                <ColumnDefinition Width="0.85*" />
+                            </Grid.ColumnDefinitions>
+
+                            <Border Grid.Column="0" Style="{StaticResource CardBorderStyle}" Padding="0" Margin="4,0,6,0" ClipToBounds="True">
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="48" />
+                                        <RowDefinition Height="*" />
+                                    </Grid.RowDefinitions>
+                                    <Border Background="#F5F9FC" BorderBrush="{StaticResource DividerBrush}" BorderThickness="0,0,0,1">
+                                        <Grid Margin="17,0">
+                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                <Border Width="27" Height="27" CornerRadius="8" Background="#E6F8F4">
+                                                    <TextBlock Text="&#xE9D2;" FontFamily="Segoe MDL2 Assets" Foreground="#12A992" FontSize="12" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                </Border>
+                                                <StackPanel Margin="9,0,0,0">
+                                                    <TextBlock Text="清理项目排行" Foreground="{StaticResource TextPrimaryBrush}" FontSize="13" FontWeight="SemiBold" />
+                                                    <TextBlock Text="按可释放空间从大到小排列" Foreground="{StaticResource TextMutedBrush}" FontSize="9" Margin="0,2,0,0" />
+                                                </StackPanel>
+                                            </StackPanel>
+                                            <TextBlock x:Name="ReportSelectedCategoryCountTextBlock" Text="已选 0 项" Foreground="#118F7C" FontSize="10" FontWeight="SemiBold" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                        </Grid>
+                                    </Border>
+                                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="10,5">
+                                        <ItemsControl x:Name="ReportCategoryItemsControl">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Border x:Name="ReportCategoryRow" Background="Transparent" BorderBrush="#EDF2F7" BorderThickness="0,0,0,1" Padding="8,9">
+                                                        <Grid>
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="Auto" />
+                                                                <ColumnDefinition Width="*" />
+                                                                <ColumnDefinition Width="Auto" />
+                                                                <ColumnDefinition Width="Auto" />
+                                                            </Grid.ColumnDefinitions>
+                                                            <Border Width="31" Height="31" CornerRadius="9" Background="#F0F5F9">
+                                                                <Ellipse Width="10" Height="10" Fill="{Binding Category.Accent}" />
+                                                            </Border>
+                                                            <StackPanel Grid.Column="1" Margin="10,0,12,0" VerticalAlignment="Center">
+                                                                <TextBlock Text="{Binding Category.Name}" Foreground="{StaticResource TextPrimaryBrush}" FontSize="11" FontWeight="SemiBold" />
+                                                                <TextBlock Text="{Binding FileCount, StringFormat={}{0:N0} 个文件}" Foreground="{StaticResource TextMutedBrush}" FontSize="9" Margin="0,3,0,0" />
+                                                            </StackPanel>
+                                                            <TextBlock Grid.Column="2" Text="{Binding FormattedSize}" Foreground="{Binding Category.Accent}" FontSize="12" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,13,0" />
+                                                            <Border x:Name="CategorySelectionBadge" Grid.Column="3" Background="#EEF2F6" CornerRadius="9" Padding="8,4" VerticalAlignment="Center">
+                                                                <TextBlock x:Name="CategorySelectionText" Text="未选择" Foreground="#8998A8" FontSize="9" />
+                                                            </Border>
+                                                        </Grid>
+                                                    </Border>
+                                                    <DataTemplate.Triggers>
+                                                        <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                                            <Setter TargetName="ReportCategoryRow" Property="Background" Value="#F2FBF9" />
+                                                            <Setter TargetName="CategorySelectionBadge" Property="Background" Value="#DDF7F1" />
+                                                            <Setter TargetName="CategorySelectionText" Property="Text" Value="已选择" />
+                                                            <Setter TargetName="CategorySelectionText" Property="Foreground" Value="#118F7C" />
+                                                        </DataTrigger>
+                                                    </DataTemplate.Triggers>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </ScrollViewer>
+                                </Grid>
+                            </Border>
+
+                            <Border Grid.Column="1" Style="{StaticResource CardBorderStyle}" Padding="0" Margin="6,0,4,0" ClipToBounds="True">
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="48" />
+                                        <RowDefinition Height="*" />
+                                    </Grid.RowDefinitions>
+                                    <Border Background="#F5F9FC" BorderBrush="{StaticResource DividerBrush}" BorderThickness="0,0,0,1">
+                                        <Grid Margin="17,0">
+                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                <Border Width="27" Height="27" CornerRadius="8" Background="#F1EBFF">
+                                                    <TextBlock Text="&#xE8B7;" FontFamily="Segoe MDL2 Assets" Foreground="#8E63FF" FontSize="12" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                </Border>
+                                                <StackPanel Margin="9,0,0,0">
+                                                    <TextBlock Text="大文件排行" Foreground="{StaticResource TextPrimaryBrush}" FontSize="13" FontWeight="SemiBold" />
+                                                    <TextBlock Text="优先关注可移动或归档的内容" Foreground="{StaticResource TextMutedBrush}" FontSize="9" Margin="0,2,0,0" />
+                                                </StackPanel>
+                                            </StackPanel>
+                                        </Grid>
+                                    </Border>
+                                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="10,5">
+                                        <ItemsControl x:Name="ReportLargeFileItemsControl">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Border BorderBrush="#EDF2F7" BorderThickness="0,0,0,1" Padding="8,9">
+                                                        <Grid>
+                                                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                                            <Border Width="31" Height="31" CornerRadius="9" Background="#F1EBFF">
+                                                                <TextBlock Text="&#xE8A5;" FontFamily="Segoe MDL2 Assets" Foreground="#8E63FF" FontSize="12" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                            </Border>
+                                                            <StackPanel Grid.Column="1" Margin="10,0,10,0" VerticalAlignment="Center">
+                                                                <TextBlock Text="{Binding Name}" Foreground="{StaticResource TextPrimaryBrush}" FontSize="10" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" />
+                                                                <TextBlock Text="{Binding DirectoryPath}" Foreground="{StaticResource TextMutedBrush}" FontSize="8" TextTrimming="CharacterEllipsis" ToolTip="{Binding FullPath}" Margin="0,3,0,0" />
+                                                            </StackPanel>
+                                                            <TextBlock Grid.Column="2" Text="{Binding Size}" Foreground="#7B55DF" FontSize="11" FontWeight="Bold" VerticalAlignment="Center" />
+                                                        </Grid>
+                                                    </Border>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </ScrollViewer>
+                                </Grid>
+                            </Border>
+                        </Grid>
+
+                        <Border x:Name="ReportTextView" Style="{StaticResource CardBorderStyle}" Padding="0" Margin="4,0,4,0" ClipToBounds="True" Visibility="Collapsed">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="42" />
+                                    <RowDefinition Height="*" />
+                                </Grid.RowDefinitions>
+                                <Border Background="#F5F9FC" BorderBrush="{StaticResource DividerBrush}" BorderThickness="0,0,0,1">
+                                    <Grid Margin="16,0">
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Ellipse Width="7" Height="7" Fill="#FF6B78" Margin="0,0,7,0" />
+                                            <Ellipse Width="7" Height="7" Fill="#F7B955" Margin="0,0,7,0" />
+                                            <Ellipse Width="7" Height="7" Fill="#32C9A8" />
+                                        </StackPanel>
+                                        <TextBlock Text="SCAN_REPORT.TXT" FontFamily="Consolas" FontSize="10" Foreground="{StaticResource TextMutedBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Grid>
+                                </Border>
+                                <TextBox x:Name="ReportPreviewTextBox" Grid.Row="1" IsReadOnly="True" TextWrapping="Wrap" AcceptsReturn="True" VerticalScrollBarVisibility="Auto" BorderThickness="0" Background="White" FontFamily="Consolas" FontSize="12" Padding="20" />
+                            </Grid>
+                        </Border>
+                    </Grid>
                 </Grid>
 
                 <!-- Disk space page -->
@@ -493,27 +681,74 @@
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
 
-                    <Grid Margin="4,0,4,14">
+                    <Grid Margin="4,0,4,12">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <StackPanel>
                             <TextBlock Text="磁盘空间分析" FontSize="21" Foreground="{StaticResource TextPrimaryBrush}" FontWeight="SemiBold" />
-                            <TextBlock Text="逐级定位占用空间较大的文件夹" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,5,0,0" />
+                            <TextBlock Text="从目录结构和应用数据两个维度定位 C 盘空间占用" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,5,0,0" />
                         </StackPanel>
                         <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button x:Name="AiSettingsButton" Content="AI 配置" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,8,0" Click="AiSettingsButton_OnClick" />
                             <Button x:Name="DiskStartScanButton" Content="开始分析" Style="{StaticResource PrimaryButtonStyle}" Margin="0,0,8,0" Click="DiskStartScanButton_OnClick" />
                             <Button x:Name="DiskBackButton" Content="返回上级" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,8,0" Click="DiskBackButton_OnClick" IsEnabled="False" />
                             <Button x:Name="DiskOpenFolderButton" Content="打开文件夹" Style="{StaticResource BlueButtonStyle}" Click="DiskOpenFolderButton_OnClick" IsEnabled="False" />
                         </StackPanel>
                     </Grid>
 
-                    <Border Grid.Row="1" Style="{StaticResource SubtleCardBorderStyle}" Padding="14,9" Margin="4,0,4,10">
+                    <Border Grid.Row="1" Style="{StaticResource SubtleCardBorderStyle}" Padding="16,12" Margin="4,0,4,10">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="1.7*" />
+                                <ColumnDefinition Width="1" />
+                                <ColumnDefinition Width="1" />
+                                <ColumnDefinition Width="1" />
+                            </Grid.ColumnDefinitions>
+
+                            <StackPanel Margin="0,0,20,0">
+                                <Grid>
+                                    <TextBlock Text="C 盘使用情况" Foreground="{StaticResource TextPrimaryBrush}" FontSize="12" FontWeight="SemiBold" />
+                                    <TextBlock x:Name="DiskUsagePercentTextBlock" Text="0%" Foreground="#118F7C" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Right" />
+                                </Grid>
+                                <Border x:Name="DiskUsageBarParent" Height="6" Width="250" Background="#DDE7EF" CornerRadius="3" HorizontalAlignment="Left" Margin="0,9,0,0">
+                                    <Border x:Name="DiskUsageBar" Width="0" Background="#16C7AF" CornerRadius="3" HorizontalAlignment="Left" />
+                                </Border>
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="1" Margin="18,0" VerticalAlignment="Center">
+                                <TextBlock Text="总容量" Foreground="{StaticResource TextMutedBrush}" FontSize="10" />
+                                <TextBlock x:Name="DiskTotalTextBlock" Text="--" Foreground="{StaticResource TextPrimaryBrush}" FontSize="16" FontWeight="SemiBold" Margin="0,4,0,0" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2" Margin="18,0" VerticalAlignment="Center">
+                                <TextBlock Text="已使用" Foreground="{StaticResource TextMutedBrush}" FontSize="10" />
+                                <TextBlock x:Name="DiskUsedTextBlock" Text="--" Foreground="#E05A67" FontSize="16" FontWeight="SemiBold" Margin="0,4,0,0" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="3" Margin="18,0" VerticalAlignment="Center">
+                                <TextBlock Text="可用空间" Foreground="{StaticResource TextMutedBrush}" FontSize="10" />
+                                <TextBlock x:Name="DiskFreeTextBlock" Text="--" Foreground="#118F7C" FontSize="16" FontWeight="SemiBold" Margin="0,4,0,0" />
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+
+                    <Grid Grid.Row="2" Margin="4,0,4,10">
+                        <Border Background="#E8EEF5" CornerRadius="10" Padding="3" HorizontalAlignment="Left">
+                            <StackPanel Orientation="Horizontal">
+                                <Button x:Name="DiskDirectoryTabButton" Content="目录视图" Background="#173A52" Foreground="White" BorderThickness="0" Padding="18,7" Click="DiskDirectoryTabButton_OnClick" />
+                                <Button x:Name="DiskApplicationTabButton" Content="应用占用" Background="Transparent" Foreground="#64748B" BorderThickness="0" Padding="18,7" Click="DiskApplicationTabButton_OnClick" />
+                            </StackPanel>
+                        </Border>
+                        <TextBlock x:Name="DiskAnalysisSummaryTextBlock" Text="逐级查看每个目录的实际文件大小" Foreground="{StaticResource TextSecondaryBrush}" FontSize="11" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                    </Grid>
+
+                    <Border x:Name="DirectoryBreadcrumbBorder" Grid.Row="3" Style="{StaticResource SubtleCardBorderStyle}" Padding="14,8" Margin="4,0,4,9">
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto" />
@@ -524,33 +759,160 @@
                         </Grid>
                     </Border>
 
-                    <Border Grid.Row="2" Background="#0F2138" CornerRadius="12" Padding="14,10" Margin="4,0,4,12">
+                    <Border Grid.Row="4" Background="#0F2138" CornerRadius="10" Padding="13,8" Margin="4,0,4,10">
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
                             <Ellipse Width="7" Height="7" Fill="#39DDC7" VerticalAlignment="Top" Margin="0,5,10,0" />
-                            <TextBox x:Name="DiskLogTextBox" Grid.Column="1" IsReadOnly="True" TextWrapping="Wrap" AcceptsReturn="True" VerticalScrollBarVisibility="Auto" BorderThickness="0" Background="Transparent" FontFamily="Consolas" FontSize="11" Foreground="#9BC5CF" MaxHeight="76" Text="等待开始分析..." />
+                            <TextBox x:Name="DiskLogTextBox" Grid.Column="1" IsReadOnly="True" TextWrapping="Wrap" AcceptsReturn="True" VerticalScrollBarVisibility="Auto" BorderThickness="0" Background="Transparent" FontFamily="Consolas" FontSize="10" Foreground="#9BC5CF" MaxHeight="48" Text="等待开始分析..." />
                         </Grid>
                     </Border>
 
-                    <Border Grid.Row="3" Style="{StaticResource CardBorderStyle}" Padding="10" Margin="4,0,4,0">
-                        <ListView x:Name="DiskSpaceListView" MouseDoubleClick="DiskSpaceListView_OnMouseDoubleClick" SelectionChanged="DiskSpaceListView_OnSelectionChanged">
-                            <ListView.View>
-                                <GridView>
-                                    <GridViewColumn Header="文件夹名" Width="260" DisplayMemberBinding="{Binding Name}" />
-                                    <GridViewColumn Header="大小" Width="140" DisplayMemberBinding="{Binding Size}" />
-                                    <GridViewColumn Header="文件数" Width="100" DisplayMemberBinding="{Binding FileCount}" />
-                                    <GridViewColumn Header="子目录数" Width="100" DisplayMemberBinding="{Binding SubDirCount}" />
-                                    <GridViewColumn Header="完整路径" Width="390" DisplayMemberBinding="{Binding FullPath}" />
-                                </GridView>
-                            </ListView.View>
-                        </ListView>
+                    <Border Grid.Row="5" Style="{StaticResource CardBorderStyle}" Padding="0" Margin="4,0,4,0" ClipToBounds="True">
+                        <Grid>
+                            <Grid x:Name="DirectorySpaceView">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="46" />
+                                    <RowDefinition Height="*" />
+                                </Grid.RowDefinitions>
+                                <Border Background="#F5F9FC" BorderBrush="{StaticResource DividerBrush}" BorderThickness="0,0,0,1">
+                                    <Grid Margin="22,0,20,0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="2*" />
+                                            <ColumnDefinition Width="0.8*" />
+                                            <ColumnDefinition Width="0.6*" />
+                                            <ColumnDefinition Width="0.6*" />
+                                            <ColumnDefinition Width="2*" />
+                                            <ColumnDefinition Width="0.9*" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="目录名称" Foreground="{StaticResource TextSecondaryBrush}" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="1" Text="占用空间" Foreground="{StaticResource TextSecondaryBrush}" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="2" Text="文件数" Foreground="{StaticResource TextSecondaryBrush}" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="3" Text="子目录" Foreground="{StaticResource TextSecondaryBrush}" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="4" Text="完整路径" Foreground="{StaticResource TextSecondaryBrush}" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="5" Text="AI 分析" Foreground="{StaticResource TextSecondaryBrush}" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center" HorizontalAlignment="Center" />
+                                    </Grid>
+                                </Border>
+                                <ListView x:Name="DiskSpaceListView" Grid.Row="1" Padding="8,3" ItemContainerStyle="{StaticResource ModernFileListItemStyle}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" MouseDoubleClick="DiskSpaceListView_OnMouseDoubleClick" SelectionChanged="DiskSpaceListView_OnSelectionChanged">
+                                    <ListView.ItemTemplate>
+                                        <DataTemplate>
+                                            <Grid Height="46">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="2*" />
+                                                    <ColumnDefinition Width="0.8*" />
+                                                    <ColumnDefinition Width="0.6*" />
+                                                    <ColumnDefinition Width="0.6*" />
+                                                    <ColumnDefinition Width="2*" />
+                                                    <ColumnDefinition Width="0.9*" />
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,0">
+                                                    <Border Width="34" Height="34" CornerRadius="9" Background="#EAF4FB">
+                                                        <TextBlock Text="&#xE8B7;" FontFamily="Segoe MDL2 Assets" Foreground="#4388C7" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                    </Border>
+                                                    <TextBlock Text="{Binding Name}" Foreground="{StaticResource TextPrimaryBrush}" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="10,0,0,0" ToolTip="{Binding Name}" />
+                                                </StackPanel>
+                                                <Border Grid.Column="1" Background="#E8F8F4" CornerRadius="9" Padding="8,4" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding Size}" Foreground="#118F7C" FontSize="10" FontWeight="SemiBold" />
+                                                </Border>
+                                                <TextBlock Grid.Column="2" Text="{Binding FileCount, StringFormat={}{0:N0}}" Foreground="{StaticResource TextSecondaryBrush}" FontSize="10" VerticalAlignment="Center" />
+                                                <TextBlock Grid.Column="3" Text="{Binding SubDirCount, StringFormat={}{0:N0}}" Foreground="{StaticResource TextSecondaryBrush}" FontSize="10" VerticalAlignment="Center" />
+                                                <TextBlock Grid.Column="4" Text="{Binding FullPath}" Foreground="{StaticResource TextSecondaryBrush}" FontSize="10" TextTrimming="CharacterEllipsis" ToolTip="{Binding FullPath}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                                <Button Grid.Column="5"
+                                                        Content="AI 分析"
+                                                        Style="{StaticResource BlueButtonStyle}"
+                                                        Padding="10,5"
+                                                        FontSize="11"
+                                                        HorizontalAlignment="Center"
+                                                        VerticalAlignment="Center"
+                                                        Tag="{Binding}"
+                                                        Click="DirectoryAiAnalyzeButton_OnClick" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ListView.ItemTemplate>
+                                </ListView>
+                            </Grid>
+
+                            <Grid x:Name="ApplicationSpaceView" Visibility="Collapsed">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="46" />
+                                    <RowDefinition Height="*" />
+                                </Grid.RowDefinitions>
+                                <Border Background="#F5F9FC" BorderBrush="{StaticResource DividerBrush}" BorderThickness="0,0,0,1">
+                                    <Grid Margin="22,0,20,0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="1.8*" />
+                                            <ColumnDefinition Width="0.8*" />
+                                            <ColumnDefinition Width="1.1*" />
+                                            <ColumnDefinition Width="0.7*" />
+                                            <ColumnDefinition Width="1.8*" />
+                                            <ColumnDefinition Width="0.9*" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="应用 / 数据目录" Foreground="{StaticResource TextSecondaryBrush}" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="1" Text="占用空间" Foreground="{StaticResource TextSecondaryBrush}" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="2" Text="数据来源" Foreground="{StaticResource TextSecondaryBrush}" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="3" Text="C 盘占比" Foreground="{StaticResource TextSecondaryBrush}" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="4" Text="存储位置" Foreground="{StaticResource TextSecondaryBrush}" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="5" Text="AI 分析" Foreground="{StaticResource TextSecondaryBrush}" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center" HorizontalAlignment="Center" />
+                                    </Grid>
+                                </Border>
+                                <Border x:Name="ApplicationEmptyState" Grid.Row="1" Background="White">
+                                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                                        <Border Width="48" Height="48" CornerRadius="14" Background="#E7F7F4" HorizontalAlignment="Center">
+                                            <TextBlock Text="&#xEDA2;" FontFamily="Segoe MDL2 Assets" Foreground="#13AA95" FontSize="20" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                        </Border>
+                                        <TextBlock Text="点击“分析应用占用”开始定位空间大户" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" Margin="0,12,0,0" />
+                                    </StackPanel>
+                                </Border>
+                                <ListView x:Name="ApplicationSpaceListView" Grid.Row="1" Padding="8,3" ItemContainerStyle="{StaticResource ModernFileListItemStyle}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" SelectionChanged="ApplicationSpaceListView_OnSelectionChanged" MouseDoubleClick="ApplicationSpaceListView_OnMouseDoubleClick">
+                                    <ListView.ItemTemplate>
+                                        <DataTemplate>
+                                            <Grid Height="48">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="1.8*" />
+                                                    <ColumnDefinition Width="0.8*" />
+                                                    <ColumnDefinition Width="1.1*" />
+                                                    <ColumnDefinition Width="0.7*" />
+                                                    <ColumnDefinition Width="1.8*" />
+                                                    <ColumnDefinition Width="0.9*" />
+                                                </Grid.ColumnDefinitions>
+                                                <Grid Margin="0,0,12,0">
+                                                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                                    <Border Width="34" Height="34" CornerRadius="9" Background="#E8F8F4" VerticalAlignment="Center">
+                                                        <TextBlock Text="&#xE71D;" FontFamily="Segoe MDL2 Assets" Foreground="#12A992" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                    </Border>
+                                                    <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center">
+                                                        <TextBlock Text="{Binding Name}" Foreground="{StaticResource TextPrimaryBrush}" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" />
+                                                        <TextBlock Text="{Binding FileCount, StringFormat={}{0:N0} 个文件}" Foreground="{StaticResource TextMutedBrush}" FontSize="9" Margin="0,3,0,0" />
+                                                    </StackPanel>
+                                                </Grid>
+                                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding Size}" Foreground="{Binding ImpactColor}" FontSize="11" FontWeight="Bold" />
+                                                    <TextBlock Text="{Binding ImpactLabel}" Foreground="{Binding ImpactColor}" FontSize="9" Margin="0,3,0,0" />
+                                                </StackPanel>
+                                                <TextBlock Grid.Column="2" Text="{Binding Source}" Foreground="{StaticResource TextSecondaryBrush}" FontSize="10" TextTrimming="CharacterEllipsis" ToolTip="{Binding Source}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                                                <TextBlock Grid.Column="3" Text="{Binding DriveShare}" Foreground="#4D8DFF" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                                <TextBlock Grid.Column="4" Text="{Binding FullPath}" Foreground="{StaticResource TextSecondaryBrush}" FontSize="10" TextTrimming="CharacterEllipsis" ToolTip="{Binding FullPath}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                                <Button Grid.Column="5"
+                                                        Content="AI 分析"
+                                                        Style="{StaticResource BlueButtonStyle}"
+                                                        Padding="10,5"
+                                                        FontSize="11"
+                                                        HorizontalAlignment="Center"
+                                                        VerticalAlignment="Center"
+                                                        Tag="{Binding}"
+                                                        Click="ApplicationAiAnalyzeButton_OnClick" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ListView.ItemTemplate>
+                                </ListView>
+                            </Grid>
+                        </Grid>
                     </Border>
 
-                    <Border Grid.Row="4" Style="{StaticResource SubtleCardBorderStyle}" Padding="14,11" Margin="4,14,4,0">
-                        <TextBlock Text="双击文件夹可进入子目录查看详细占用。受系统权限限制，部分受保护目录的统计结果可能不完整。" Foreground="{StaticResource TextSecondaryBrush}" FontSize="11" />
+                    <Border Grid.Row="6" Style="{StaticResource SubtleCardBorderStyle}" Padding="14,10" Margin="4,10,4,0">
+                        <TextBlock x:Name="DiskHelpTextBlock" Text="双击文件夹可进入子目录。受权限、硬链接和系统保留空间影响，统计值可能与系统已用空间略有差异。" Foreground="{StaticResource TextSecondaryBrush}" FontSize="10" />
                     </Border>
                 </Grid>
             </Grid>

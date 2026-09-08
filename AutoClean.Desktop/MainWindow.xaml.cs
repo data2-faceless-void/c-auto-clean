@@ -10,22 +10,32 @@ public partial class MainWindow : Window
 {
     private readonly CleanerService _cleanerService = new();
     private readonly ObservableCollection<CategoryScanResult> _categories = [];
+    private readonly ObservableCollection<CategoryScanResult> _reportCategories = [];
     private readonly ObservableCollection<LargeFileItem> _largeFiles = [];
     private CancellationTokenSource? _scanCts;
     private string? _lastExportedReportPath;
 
     private readonly ObservableCollection<DirectorySizeItem> _diskItems = [];
+    private readonly ObservableCollection<ApplicationSpaceItem> _applicationSpaceItems = [];
     private readonly Stack<string> _pathHistory = new();
     private string _currentDiskPath = @"C:\";
+    private CancellationTokenSource? _diskScanCts;
+    private bool _isApplicationSpaceView;
 
     public MainWindow()
     {
         InitializeComponent();
         CategoryItemsControl.ItemsSource = _categories;
+        ReportCategoryItemsControl.ItemsSource = _reportCategories;
+        ReportLargeFileItemsControl.ItemsSource = _largeFiles;
         LargeFileListView.ItemsSource = _largeFiles;
         DiskSpaceListView.ItemsSource = _diskItems;
+        ApplicationSpaceListView.ItemsSource = _applicationSpaceItems;
         UpdateLargeFileButtons();
         UpdateReportFolderButton();
+        UpdateDriveUsageSummary();
+        SetDiskSpaceView(showApplications: false);
+        SetReportView(showTextReport: false);
         Loaded += MainWindow_Loaded;
     }
 
@@ -67,9 +77,12 @@ public partial class MainWindow : Window
 
         try
         {
-            await _cleanerService.CleanupAsync(selected, CancellationToken.None);
+            var skippedCategories = await _cleanerService.CleanupAsync(selected, CancellationToken.None);
             await ScanAsync();
-            MessageBox.Show("清理完成。建议关闭浏览器等占用缓存的程序后再扫描一次，以获得更完整的结果。", "完成", MessageBoxButton.OK, MessageBoxImage.Information);
+            var skippedMessage = skippedCategories.Count == 0
+                ? string.Empty
+                : $"\n\n以下项目因相关办公软件仍在运行而跳过：\n{string.Join("、", skippedCategories)}";
+            MessageBox.Show($"清理完成。建议关闭浏览器等占用缓存的程序后再扫描一次，以获得更完整的结果。{skippedMessage}", "完成", MessageBoxButton.OK, MessageBoxImage.Information);
         }
         finally
         {
@@ -116,6 +129,12 @@ public partial class MainWindow : Window
 
     private async void DiskStartScanButton_OnClick(object sender, RoutedEventArgs e)
     {
+        if (_isApplicationSpaceView)
+        {
+            await ScanApplicationSpaceAsync();
+            return;
+        }
+
         _currentDiskPath = @"C:\";
         _pathHistory.Clear();
         await ScanDiskSpaceAsync(_currentDiskPath);
@@ -305,7 +324,54 @@ public partial class MainWindow : Window
     {
         var report = _cleanerService.BuildReport(_categories, _largeFiles);
         ReportPreviewTextBox.Text = report;
-        ReportStatusTextBlock.Text = "当前页面展示的是可导出的扫描报告预览。";
+
+        _reportCategories.Clear();
+        foreach (var item in _categories.OrderByDescending(static item => item.SizeBytes))
+        {
+            _reportCategories.Add(item);
+        }
+
+        var totalAvailable = _categories.Sum(static item => item.SizeBytes);
+        var selectedItems = _categories.Where(static item => item.IsSelected).ToList();
+        var selectedBytes = selectedItems.Sum(static item => item.SizeBytes);
+        var cleanupFileCount = _categories.Sum(static item => item.FileCount);
+        var largestCategory = _categories.MaxBy(static item => item.SizeBytes);
+        var largestFile = _largeFiles.MaxBy(static item => item.Bytes);
+
+        ReportTotalCleanupTextBlock.Text = CleanerService.FormatSize(totalAvailable);
+        ReportSelectedCleanupTextBlock.Text = CleanerService.FormatSize(selectedBytes);
+        ReportCleanupFileCountTextBlock.Text = cleanupFileCount.ToString("N0");
+        ReportLargeFileCountTextBlock.Text = _largeFiles.Count.ToString("N0");
+        ReportSelectedCategoryCountTextBlock.Text = $"已选 {selectedItems.Count} 项";
+        ReportStatusTextBlock.Text = totalAvailable == 0
+            ? "扫描完成，当前没有发现明显的可清理文件。"
+            : $"扫描完成：发现 {CleanerService.FormatSize(totalAvailable)} 可清理空间，其中已选择 {CleanerService.FormatSize(selectedBytes)}。";
+
+        ReportInsightTextBlock.Text = largestCategory is { SizeBytes: > 0 }
+            ? $"主要清理来源：{largestCategory.Category.Name} {largestCategory.FormattedSize}"
+            : largestFile is not null
+                ? $"当前最大文件：{largestFile.Name} {largestFile.Size}"
+                : "扫描结果正常，暂无重点关注项目";
+    }
+
+    private void ReportDashboardTabButton_OnClick(object sender, RoutedEventArgs e)
+    {
+        SetReportView(showTextReport: false);
+    }
+
+    private void ReportTextTabButton_OnClick(object sender, RoutedEventArgs e)
+    {
+        SetReportView(showTextReport: true);
+    }
+
+    private void SetReportView(bool showTextReport)
+    {
+        ReportDashboardView.Visibility = showTextReport ? Visibility.Collapsed : Visibility.Visible;
+        ReportTextView.Visibility = showTextReport ? Visibility.Visible : Visibility.Collapsed;
+        ReportDashboardTabButton.Background = CreateBrush(showTextReport ? "#00000000" : "#173A52");
+        ReportDashboardTabButton.Foreground = CreateBrush(showTextReport ? "#64748B" : "#FFFFFF");
+        ReportTextTabButton.Background = CreateBrush(showTextReport ? "#173A52" : "#00000000");
+        ReportTextTabButton.Foreground = CreateBrush(showTextReport ? "#FFFFFF" : "#64748B");
     }
 
     private void ShowPage(string page)
@@ -331,6 +397,11 @@ public partial class MainWindow : Window
         };
 
         UpdateNavButtonStyles(page);
+
+        if (page == "disk")
+        {
+            UpdateDriveUsageSummary();
+        }
     }
 
     private void UpdateNavButtonStyles(string activePage)
@@ -394,6 +465,9 @@ public partial class MainWindow : Window
 
     private async Task ScanDiskSpaceAsync(string path)
     {
+        _diskScanCts?.Cancel();
+        _diskScanCts = new CancellationTokenSource();
+        var cancellationToken = _diskScanCts.Token;
         DiskLogTextBox.Text = $"开始扫描 {path} ...\n";
         DiskBackButton.IsEnabled = _pathHistory.Count > 0;
         DiskOpenFolderButton.IsEnabled = false;
@@ -407,7 +481,7 @@ public partial class MainWindow : Window
                 DiskLogTextBox.ScrollToEnd();
             });
 
-            var items = await _cleanerService.ScanDirectoryAsync(path, progress, CancellationToken.None);
+            var items = await _cleanerService.ScanDirectoryAsync(path, progress, cancellationToken);
             _diskItems.Clear();
             foreach (var item in items)
             {
@@ -417,8 +491,16 @@ public partial class MainWindow : Window
             _currentDiskPath = path;
             UpdateBreadcrumb();
             DiskBackButton.IsEnabled = _pathHistory.Count > 0;
-            DiskLogTextBox.AppendText($"扫描完成，共 {_diskItems.Count} 个子目录。\n");
+            var directoryCount = _diskItems.Count(static item => !item.IsFileAggregate);
+            DiskLogTextBox.AppendText($"扫描完成，共 {directoryCount} 个子目录。\n");
             DiskLogTextBox.ScrollToEnd();
+            DiskAnalysisSummaryTextBlock.Text = $"已统计 {directoryCount} 个目录及当前层文件，按占用空间降序排列";
+            DiskStartScanButton.Content = "重新分析";
+            UpdateDriveUsageSummary();
+        }
+        catch (OperationCanceledException)
+        {
+            DiskLogTextBox.AppendText("扫描已取消。\n");
         }
         catch
         {
@@ -431,10 +513,145 @@ public partial class MainWindow : Window
         }
     }
 
+    private async Task ScanApplicationSpaceAsync()
+    {
+        _diskScanCts?.Cancel();
+        _diskScanCts = new CancellationTokenSource();
+        var cancellationToken = _diskScanCts.Token;
+        DiskLogTextBox.Text = "开始分析应用安装目录和应用数据，请稍等...\n";
+        DiskStartScanButton.IsEnabled = false;
+        DiskOpenFolderButton.IsEnabled = false;
+        ApplicationEmptyState.Visibility = Visibility.Collapsed;
+
+        try
+        {
+            var progress = new Progress<string>(message =>
+            {
+                DiskLogTextBox.Text = message;
+                DiskLogTextBox.ScrollToEnd();
+            });
+
+            var items = await _cleanerService.ScanApplicationSpaceAsync(progress, cancellationToken);
+            _applicationSpaceItems.Clear();
+            foreach (var item in items)
+            {
+                _applicationSpaceItems.Add(item);
+            }
+
+            var analyzedBytes = _applicationSpaceItems.Sum(static item => item.Bytes);
+            DiskLogTextBox.Text = $"分析完成，共识别 {_applicationSpaceItems.Count} 个应用或数据目录。";
+            DiskAnalysisSummaryTextBlock.Text = _applicationSpaceItems.Count == 0
+                ? "未发现可统计的应用目录，部分系统位置可能没有访问权限"
+                : $"已定位 {_applicationSpaceItems.Count} 项，扫描范围合计 {CleanerService.FormatSize(analyzedBytes)}";
+            ApplicationEmptyState.Visibility = _applicationSpaceItems.Count == 0
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+            DiskStartScanButton.Content = "重新分析";
+            UpdateDriveUsageSummary();
+        }
+        catch (OperationCanceledException)
+        {
+            DiskLogTextBox.Text = "应用占用分析已取消。";
+        }
+        catch
+        {
+            DiskLogTextBox.Text = "应用占用分析失败，部分目录可能没有访问权限。";
+            ApplicationEmptyState.Visibility = Visibility.Visible;
+        }
+        finally
+        {
+            DiskStartScanButton.IsEnabled = true;
+            UpdateDiskOpenFolderButton();
+        }
+    }
+
+    private void DiskDirectoryTabButton_OnClick(object sender, RoutedEventArgs e)
+    {
+        _diskScanCts?.Cancel();
+        SetDiskSpaceView(showApplications: false);
+    }
+
+    private void DiskApplicationTabButton_OnClick(object sender, RoutedEventArgs e)
+    {
+        _diskScanCts?.Cancel();
+        SetDiskSpaceView(showApplications: true);
+    }
+
+    private void SetDiskSpaceView(bool showApplications)
+    {
+        _isApplicationSpaceView = showApplications;
+        DirectorySpaceView.Visibility = showApplications ? Visibility.Collapsed : Visibility.Visible;
+        ApplicationSpaceView.Visibility = showApplications ? Visibility.Visible : Visibility.Collapsed;
+        DirectoryBreadcrumbBorder.Visibility = showApplications ? Visibility.Collapsed : Visibility.Visible;
+        DiskBackButton.Visibility = showApplications ? Visibility.Collapsed : Visibility.Visible;
+        DiskDirectoryTabButton.Background = CreateBrush(showApplications ? "#00000000" : "#173A52");
+        DiskDirectoryTabButton.Foreground = CreateBrush(showApplications ? "#64748B" : "#FFFFFF");
+        DiskApplicationTabButton.Background = CreateBrush(showApplications ? "#173A52" : "#00000000");
+        DiskApplicationTabButton.Foreground = CreateBrush(showApplications ? "#FFFFFF" : "#64748B");
+        DiskStartScanButton.Content = showApplications
+            ? (_applicationSpaceItems.Count == 0 ? "分析应用占用" : "重新分析")
+            : (_diskItems.Count == 0 ? "开始分析" : "重新分析");
+        DiskAnalysisSummaryTextBlock.Text = showApplications
+            ? (_applicationSpaceItems.Count == 0
+                ? "覆盖桌面应用、Store 应用、游戏和用户应用数据"
+                : $"已定位 {_applicationSpaceItems.Count} 个应用或数据目录")
+            : (_diskItems.Count == 0
+                ? "逐级查看每个目录的实际文件大小"
+                : $"当前目录包含 {_diskItems.Count(static item => !item.IsFileAggregate)} 个子目录");
+        DiskHelpTextBlock.Text = showApplications
+            ? "应用占用按安装目录和数据目录归类；可点“AI 分析”判断可删内容。双击打开位置，请勿直接删除未知目录。"
+            : "双击进入子目录；每行可点“AI 分析”判断可删文件。统计值可能因权限/硬链接与系统已用空间略有差异。";
+        ApplicationEmptyState.Visibility = showApplications && _applicationSpaceItems.Count == 0
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+        UpdateDiskOpenFolderButton();
+    }
+
+    private void UpdateDriveUsageSummary()
+    {
+        try
+        {
+            var drive = new DriveInfo(@"C:\");
+            if (!drive.IsReady)
+            {
+                return;
+            }
+
+            var usedBytes = drive.TotalSize - drive.AvailableFreeSpace;
+            var usedRatio = drive.TotalSize > 0 ? (double)usedBytes / drive.TotalSize : 0;
+            DiskTotalTextBlock.Text = CleanerService.FormatSize(drive.TotalSize);
+            DiskUsedTextBlock.Text = CleanerService.FormatSize(usedBytes);
+            DiskFreeTextBlock.Text = CleanerService.FormatSize(drive.AvailableFreeSpace);
+            DiskUsagePercentTextBlock.Text = $"{usedRatio:P0}";
+            DiskUsageBar.Width = 250 * usedRatio;
+            DiskUsageBar.Background = CreateBrush(usedRatio switch
+            {
+                >= 0.9 => "#E5484D",
+                >= 0.75 => "#F59E0B",
+                _ => "#16C7AF"
+            });
+        }
+        catch
+        {
+        }
+    }
+
+    private static System.Windows.Media.Brush CreateBrush(string color)
+    {
+        return new System.Windows.Media.SolidColorBrush(
+            (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(color));
+    }
+
     private async void DiskSpaceListView_OnMouseDoubleClick(object sender, System.Windows.Input.MouseButtonEventArgs e)
     {
         if (DiskSpaceListView.SelectedItem is not DirectorySizeItem item)
         {
+            return;
+        }
+
+        if (item.IsFileAggregate)
+        {
+            OpenDiskAnalysisPath(item.FullPath);
             return;
         }
 
@@ -519,20 +736,105 @@ public partial class MainWindow : Window
 
     private void DiskSpaceListView_OnSelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
     {
-        DiskOpenFolderButton.IsEnabled = DiskSpaceListView.SelectedItem is DirectorySizeItem;
+        UpdateDiskOpenFolderButton();
+    }
+
+    private void ApplicationSpaceListView_OnSelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    {
+        UpdateDiskOpenFolderButton();
+    }
+
+    private void ApplicationSpaceListView_OnMouseDoubleClick(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if (ApplicationSpaceListView.SelectedItem is ApplicationSpaceItem item)
+        {
+            OpenDiskAnalysisPath(item.FullPath);
+        }
+    }
+
+    private void UpdateDiskOpenFolderButton()
+    {
+        DiskOpenFolderButton.IsEnabled = _isApplicationSpaceView
+            ? ApplicationSpaceListView.SelectedItem is ApplicationSpaceItem
+            : DiskSpaceListView.SelectedItem is DirectorySizeItem;
     }
 
     private void DiskOpenFolderButton_OnClick(object sender, RoutedEventArgs e)
     {
-        if (DiskSpaceListView.SelectedItem is not DirectorySizeItem item)
+        var path = _isApplicationSpaceView
+            ? (ApplicationSpaceListView.SelectedItem as ApplicationSpaceItem)?.FullPath
+            : (DiskSpaceListView.SelectedItem as DirectorySizeItem)?.FullPath;
+
+        if (string.IsNullOrWhiteSpace(path))
         {
             MessageBox.Show("请先选择一个文件夹。", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
 
-        if (!_cleanerService.OpenDirectory(item.FullPath))
+        OpenDiskAnalysisPath(path);
+    }
+
+    private void OpenDiskAnalysisPath(string path)
+    {
+        if (!_cleanerService.OpenDirectory(path))
         {
             MessageBox.Show("无法打开文件夹，可能已不存在或没有权限。", "打开失败", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
+    }
+
+    private void AiSettingsButton_OnClick(object sender, RoutedEventArgs e)
+    {
+        var window = new AiSettingsWindow
+        {
+            Owner = this
+        };
+        window.ShowDialog();
+    }
+
+    private void DirectoryAiAnalyzeButton_OnClick(object sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        if (sender is not FrameworkElement { Tag: DirectorySizeItem item })
+        {
+            return;
+        }
+
+        OpenAiAnalysisWindow(item.FullPath, item.Name);
+    }
+
+    private void ApplicationAiAnalyzeButton_OnClick(object sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        if (sender is not FrameworkElement { Tag: ApplicationSpaceItem item })
+        {
+            return;
+        }
+
+        OpenAiAnalysisWindow(item.FullPath, item.Name);
+    }
+
+    private void OpenAiAnalysisWindow(string path, string displayName)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            MessageBox.Show("无效路径，无法分析。", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        if (!AiSettingsStore.IsConfigured())
+        {
+            var settingsWindow = new AiSettingsWindow { Owner = this };
+            if (settingsWindow.ShowDialog() != true || !AiSettingsStore.IsConfigured())
+            {
+                MessageBox.Show("请先完成 AI 服务配置后再分析。", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+        }
+
+        var window = new AiAnalysisWindow(path, displayName)
+        {
+            Owner = this
+        };
+        window.Show();
     }
 }
